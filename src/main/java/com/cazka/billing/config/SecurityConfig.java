@@ -22,8 +22,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http, RsaJwtVerifier jwtVerifier, ObjectMapper objectMapper, Clock clock)
-            throws Exception {
+            HttpSecurity http, RsaJwtVerifier jwtVerifier, ObjectMapper objectMapper, Clock clock) {
         JwtAuthenticationFilter jwtFilter =
                 new JwtAuthenticationFilter(jwtVerifier, objectMapper, clock);
 
@@ -47,7 +46,7 @@ public class SecurityConfig {
                                 .authenticated())
                 .exceptionHandling(ex ->
                         ex.authenticationEntryPoint(
-                                        (request, response, authException) -> {
+                                        (_, response, _) -> {
                                             response.setStatus(HttpStatus.UNAUTHORIZED.value());
                                             response.setContentType(
                                                     MediaType.APPLICATION_JSON_VALUE);
@@ -61,7 +60,7 @@ public class SecurityConfig {
                                             response.getWriter()
                                                     .write(objectMapper.writeValueAsString(body));
                                         })
-                                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                                .accessDeniedHandler((_, response, _) -> {
                                     response.setStatus(HttpStatus.FORBIDDEN.value());
                                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                                     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
