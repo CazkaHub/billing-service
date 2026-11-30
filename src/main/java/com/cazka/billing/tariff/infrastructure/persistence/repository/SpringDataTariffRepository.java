@@ -19,7 +19,7 @@ public interface SpringDataTariffRepository extends JpaRepository<TariffJpaEntit
     @Query(
             "SELECT t FROM TariffJpaEntity t "
                     + "WHERE t.effectiveFrom <= :now AND (t.effectiveTo IS NULL OR t.effectiveTo > :now) "
-                    + "ORDER BY t.effectiveFrom DESC, t.createdAt DESC")
+                    + "ORDER BY t.createdAt DESC, t.effectiveFrom DESC")
     List<TariffJpaEntity> findEffectiveAt(@Param("now") Instant now, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -32,6 +32,6 @@ public interface SpringDataTariffRepository extends JpaRepository<TariffJpaEntit
                     + "WHERE t.id = :tariffId")
     int closeTariff(@Param("tariffId") UUID tariffId, @Param("effectiveTo") Instant effectiveTo);
 
-    @Query("SELECT t FROM TariffJpaEntity t ORDER BY t.effectiveFrom DESC, t.createdAt DESC")
+    @Query("SELECT t FROM TariffJpaEntity t ORDER BY t.createdAt DESC, t.effectiveFrom DESC")
     Page<TariffJpaEntity> findHistory(Pageable pageable);
 }

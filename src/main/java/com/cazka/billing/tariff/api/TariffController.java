@@ -13,7 +13,10 @@ import com.cazka.billing.tariff.application.GetTariffHistoryUseCase;
 import com.cazka.billing.tariff.domain.model.Tariff;
 import jakarta.validation.Valid;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -68,22 +71,41 @@ public class TariffController {
     public ResponseEntity<ApiResponse<List<TariffHistoryItemResponse>>> getTariffHistory(
             @RequestParam(name = "page", required = false) Integer page,
             @RequestParam(name = "limit", required = false) Integer limit) {
+        Instant now = clock.instant();
+        UUID activeTariffId =
+                getActiveTariffUseCase.findActiveOptional().map(Tariff::getId).orElse(null);
         Page<Tariff> result = getTariffHistoryUseCase.execute(page, limit);
+        UUID latestIncomingId =
+                result.getContent().stream()
+                        .filter(t -> t.getEffectiveFrom().isAfter(now))
+                        .max(Comparator.comparing(Tariff::getCreatedAt))
+                        .map(Tariff::getId)
+                        .orElse(null);
+
         List<TariffHistoryItemResponse> items =
                 result.getContent().stream()
-                        .map(t ->
-                                new TariffHistoryItemResponse(
-                                        t.getId(),
-                                        t.getName(),
-                                        t.getBaseFeeRp(),
-                                        t.getEnergyRateRpPerWh(),
-                                        t.getRentalRateRpPerMinute(),
-                                        t.getMinBalanceRequiredRp(),
-                                        t.getPlnCostRpPerKwh(),
-                                        t.isActive(),
-                                        t.getEffectiveFrom(),
-                                        t.getEffectiveTo(),
-                                        t.getCreatedBy()))
+                        .map(
+                                t -> {
+                                    String status =
+                                            resolveStatus(t, activeTariffId, latestIncomingId);
+                                    boolean currentlyActive = "ACTIVE".equals(status);
+                                    return new TariffHistoryItemResponse(
+                                            t.getId(),
+                                            t.getName(),
+                                            t.getBaseFeeRp(),
+                                            t.getEnergyRateRpPerWh(),
+                                            t.getRentalRateRpPerMinute(),
+                                            t.getMinBalanceRequiredRp(),
+                                            t.getPlnCostRpPerKwh(),
+                                            currentlyActive,
+                                            status,
+                                            t.getEffectiveFrom(),
+                                            t.getEffectiveTo(),
+                                            t.getCreatedBy());
+                                })
+                        .sorted(
+                                Comparator.comparingInt(
+                                        item -> statusSortRank(item.getStatus())))
                         .toList();
         PageMeta meta =
                 new PageMeta(
@@ -93,7 +115,7 @@ public class TariffController {
                         result.getTotalPages());
         return ResponseEntity.ok(
                 ApiResponse.okPaged(
-                        "SUCCESS", "Riwayat tarif berhasil diambil", items, meta, clock.instant()));
+                        "SUCCESS", "Riwayat tarif berhasil diambil", items, meta, now));
     }
 
     @PostMapping
@@ -110,19 +132,44 @@ public class TariffController {
                         request.getPlnCostRpPerKwh(),
                         request.getEffectiveDate(),
                         principal.getUserId());
+        Instant now = clock.instant();
+        String status =
+                created.getEffectiveFrom().isAfter(now)
+                        ? "INCOMING"
+                        : (created.isActive() ? "ACTIVE" : "EXPIRED");
         CreateTariffResponse data =
                 new CreateTariffResponse(
                         created.getId(),
                         created.getName(),
-                        created.isActive(),
+                        "ACTIVE".equals(status),
+                        status,
                         created.getEffectiveFrom());
+        String message =
+                "INCOMING".equals(status)
+                        ? "Tarif baru dijadwalkan berlaku pada 00:00 WIB"
+                        : "Tarif baru berhasil disimpan";
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(
-                        ApiResponse.ok(
-                                "TARIFF_CREATED",
-                                "Tarif baru berhasil disimpan",
-                                data,
-                                clock.instant()));
+                .body(ApiResponse.ok("TARIFF_CREATED", message, data, now));
+    }
+
+    private String resolveStatus(Tariff tariff, UUID activeTariffId, UUID latestIncomingId) {
+        if (activeTariffId != null && activeTariffId.equals(tariff.getId())) {
+            return "ACTIVE";
+        }
+        if (latestIncomingId != null && latestIncomingId.equals(tariff.getId())) {
+            return "INCOMING";
+        }
+        return "EXPIRED";
+    }
+
+    private int statusSortRank(String status) {
+        if ("ACTIVE".equals(status)) {
+            return 0;
+        }
+        if ("INCOMING".equals(status)) {
+            return 1;
+        }
+        return 2;
     }
 
     private JwtPrincipal extractPrincipal(Authentication authentication) {

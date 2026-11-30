@@ -14,6 +14,7 @@ public class TariffHistoryItemResponse {
     private final long minBalanceRequiredRp;
     private final long plnCostRpPerKwh;
     private final boolean isActive;
+    private final String status;
     private final Instant effectiveFrom;
     private final Instant effectiveTo;
     private final UUID createdBy;
@@ -27,6 +28,7 @@ public class TariffHistoryItemResponse {
             long minBalanceRequiredRp,
             long plnCostRpPerKwh,
             boolean isActive,
+            String status,
             Instant effectiveFrom,
             Instant effectiveTo,
             UUID createdBy) {
@@ -38,6 +40,7 @@ public class TariffHistoryItemResponse {
         this.minBalanceRequiredRp = minBalanceRequiredRp;
         this.plnCostRpPerKwh = plnCostRpPerKwh;
         this.isActive = isActive;
+        this.status = status;
         this.effectiveFrom = effectiveFrom;
         this.effectiveTo = effectiveTo;
         this.createdBy = createdBy;
@@ -74,6 +77,10 @@ public class TariffHistoryItemResponse {
     @JsonProperty("isActive")
     public boolean isActive() {
         return isActive;
+    }
+
+    public String getStatus() {
+        return status;
     }
 
     public Instant getEffectiveFrom() {

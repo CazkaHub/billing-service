@@ -5,6 +5,7 @@ import com.cazka.billing.tariff.domain.model.Tariff;
 import com.cazka.billing.tariff.domain.port.TariffRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -23,6 +24,11 @@ public class GetActiveTariffUseCase {
     public GetActiveTariffUseCase(TariffRepository tariffRepository, Clock clock) {
         this.tariffRepository = tariffRepository;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Tariff> findActiveOptional() {
+        return tariffRepository.findEffectiveAt(clock.instant());
     }
 
     @Transactional(readOnly = true)

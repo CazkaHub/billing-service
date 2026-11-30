@@ -48,7 +48,9 @@ public class CreateTariffUseCase {
         MDC.put("userId", createdBy.toString());
         try {
             Instant now = clock.instant();
-            Instant effectiveFrom = effectiveDatePolicy.resolveEffectiveFrom(effectiveDate, now);
+            boolean hasActiveTariff = tariffRepository.findEffectiveAt(now).isPresent();
+            Instant effectiveFrom =
+                    effectiveDatePolicy.resolveEffectiveFrom(effectiveDate, now, hasActiveTariff);
             boolean immediateActive = effectiveDatePolicy.isImmediateEffective(effectiveFrom, now);
 
             if (immediateActive) {

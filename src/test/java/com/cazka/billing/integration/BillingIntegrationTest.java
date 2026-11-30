@@ -119,7 +119,7 @@ class BillingIntegrationTest {
                 .andExpect(jsonPath("$.data.energyRateRpPerWh").value(10))
                 .andExpect(jsonPath("$.data.rentalRateRpPerMinute").value(50));
 
-        // 5. OWNER creates Tariff V2 -> replaces active tariff, preserves V1 history
+        // 5. OWNER creates Tariff V2 -> scheduled as INCOMING (mandatory 00:00 WIB next day)
         mockMvc.perform(
                         post("/api/v1/tariffs")
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)
@@ -136,20 +136,49 @@ class BillingIntegrationTest {
                                         }
                                         """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.name").value("Tarif V2"));
+                .andExpect(jsonPath("$.data.name").value("Tarif V2"))
+                .andExpect(jsonPath("$.data.isActive").value(false))
+                .andExpect(jsonPath("$.data.status").value("INCOMING"));
 
-        // History returns both V2 and V1
+        // Attempting to schedule a tariff change for today (same day) is rejected -> 400
+        String todayWib =
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")).toString();
+        mockMvc.perform(
+                        post("/api/v1/tariffs")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "name": "Tarif Same Day",
+                                          "baseFeeRp": 2500,
+                                          "energyRateRpPerWh": 20,
+                                          "rentalRateRpPerMinute": 100,
+                                          "minBalanceRequiredRp": 10000,
+                                          "plnCostRpPerKwh": 1500,
+                                          "effectiveDate": "%s"
+                                        }
+                                        """
+                                                .formatted(todayWib)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_INVALID_TARIFF_VALUES"));
+
+        // History returns V1 (ACTIVE) at #1 and V2 (INCOMING) at #2
         mockMvc.perform(
                         get("/api/v1/tariffs/history?page=1&limit=10")
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + operatorToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2));
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].name").value("Tarif V1"))
+                .andExpect(jsonPath("$.data[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data[1].name").value("Tarif V2"))
+                .andExpect(jsonPath("$.data[1].status").value("INCOMING"));
 
-        // 6. INT-BIL-01 returns V2 as current active tariff
+        // 6. INT-BIL-01 STILL returns V1 today until 00:00 WIB tomorrow
         mockMvc.perform(get("/internal/v1/tariffs/active"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Tarif V2"))
-                .andExpect(jsonPath("$.baseFeeRp").value(2000));
+                .andExpect(jsonPath("$.name").value("Tarif V1"))
+                .andExpect(jsonPath("$.baseFeeRp").value(1000));
 
         // 7. INT-BIL-02 calculation using V1 snapshot STILL uses V1 rates (snapshot immutability)
         UUID sessionId = UUID.randomUUID();
