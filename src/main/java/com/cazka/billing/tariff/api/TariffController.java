@@ -84,28 +84,24 @@ public class TariffController {
 
         List<TariffHistoryItemResponse> items =
                 result.getContent().stream()
-                        .map(
-                                t -> {
-                                    String status =
-                                            resolveStatus(t, activeTariffId, latestIncomingId);
-                                    boolean currentlyActive = "ACTIVE".equals(status);
-                                    return new TariffHistoryItemResponse(
-                                            t.getId(),
-                                            t.getName(),
-                                            t.getBaseFeeRp(),
-                                            t.getEnergyRateRpPerWh(),
-                                            t.getRentalRateRpPerMinute(),
-                                            t.getMinBalanceRequiredRp(),
-                                            t.getPlnCostRpPerKwh(),
-                                            currentlyActive,
-                                            status,
-                                            t.getEffectiveFrom(),
-                                            t.getEffectiveTo(),
-                                            t.getCreatedBy());
-                                })
-                        .sorted(
-                                Comparator.comparingInt(
-                                        item -> statusSortRank(item.getStatus())))
+                        .map(t -> {
+                            String status = resolveStatus(t, activeTariffId, latestIncomingId);
+                            boolean currentlyActive = "ACTIVE".equals(status);
+                            return new TariffHistoryItemResponse(
+                                    t.getId(),
+                                    t.getName(),
+                                    t.getBaseFeeRp(),
+                                    t.getEnergyRateRpPerWh(),
+                                    t.getRentalRateRpPerMinute(),
+                                    t.getMinBalanceRequiredRp(),
+                                    t.getPlnCostRpPerKwh(),
+                                    currentlyActive,
+                                    status,
+                                    t.getEffectiveFrom(),
+                                    t.getEffectiveTo(),
+                                    t.getCreatedBy());
+                        })
+                        .sorted(Comparator.comparingInt(item -> statusSortRank(item.getStatus())))
                         .toList();
         PageMeta meta =
                 new PageMeta(
@@ -114,8 +110,7 @@ public class TariffController {
                         result.getTotalElements(),
                         result.getTotalPages());
         return ResponseEntity.ok(
-                ApiResponse.okPaged(
-                        "SUCCESS", "Riwayat tarif berhasil diambil", items, meta, now));
+                ApiResponse.okPaged("SUCCESS", "Riwayat tarif berhasil diambil", items, meta, now));
     }
 
     @PostMapping

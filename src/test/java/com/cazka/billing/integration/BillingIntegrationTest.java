@@ -141,8 +141,7 @@ class BillingIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("INCOMING"));
 
         // Attempting to schedule a tariff change for today (same day) is rejected -> 400
-        String todayWib =
-                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")).toString();
+        String todayWib = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")).toString();
         mockMvc.perform(
                         post("/api/v1/tariffs")
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)
